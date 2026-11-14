@@ -4,5 +4,8 @@
 
 import { application } from "./application"
 
+import DatePlaceholderController from "./date_placeholder_controller"
+application.register("date-placeholder", DatePlaceholderController)
+
 import HelloController from "./hello_controller"
 application.register("hello", HelloController)
