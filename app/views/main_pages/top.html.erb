@@ -1,14 +1,6 @@
 <script id="map-locations-data" type="application/json"><%= raw json_escape(@locations_for_map.to_json) %></script>
 <script id="favorite-locations-data" type="application/json"><%= raw json_escape(@favorite_locations_for_map.to_json) %></script>
 
-<% if current_user&.general? %>
-  <div id="favorite-button-originals" class="hidden">
-    <% @events.each do |event| %>
-      <%= render "favorites/favorite_button", event: event, favorite: @favorites_by_event_id[event.id] %>
-    <% end %>
-  </div>
-<% end %>
-
 <div class="flex flex-1 flex-col">
   <div class="flex flex-nowrap justify-center items-center my-2 gap-2 px-4 overflow-x-auto">
     <label for="event-date-search" class="text-sm text-base-content/60 whitespace-nowrap">開催日から探す</label>
@@ -46,79 +38,91 @@
   </div>
 </div>
 
-<dialog id="event-detail" class="modal">
-  <div class="modal-box max-w-2xl max-h-[80vh] overflow-y-auto">
-    <div class="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-base-200 bg-base-100 pb-3">
-      <div class="flex items-center gap-2">
-        <button id="event-detail-back" type="button" class="btn btn-sm btn-ghost hidden">
-          ← 一覧に戻る
+<div data-controller="event-detail">
+  <% if current_user&.general? %>
+    <div id="favorite-button-originals" class="hidden" data-event-detail-target="favoriteButtons">
+      <% @events.each do |event| %>
+        <%= render "favorites/favorite_button", event: event, favorite: @favorites_by_event_id[event.id] %>
+      <% end %>
+    </div>
+  <% end %>
+
+  <dialog id="event-detail" class="modal"
+    data-event-detail-target="dialog">
+    <div class="modal-box max-w-2xl max-h-[80vh] overflow-y-auto">
+      <div class="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-base-200 bg-base-100 pb-3">
+        <div class="flex items-center gap-2">
+          <button id="event-detail-back" type="button" class="btn btn-sm btn-ghost hidden"
+            data-event-detail-target="backButton">
+            ← 一覧に戻る
+          </button>
+          <h2 class="text-lg font-bold">フリマ情報</h2>
+        </div>
+
+        <button id="event-detail-close" type="button" class="btn btn-sm btn-circle btn-ghost">
+          ✕
         </button>
-        <h2 class="text-lg font-bold">フリマ情報</h2>
       </div>
 
-      <button id="event-detail-close" type="button" class="btn btn-sm btn-circle btn-ghost">
-        ✕
-      </button>
+      <div id="event-detail-schedules" class="mt-4" data-event-detail-target="content"></div>
     </div>
+  </dialog>
 
-    <div id="event-detail-schedules" class="mt-4"></div>
-  </div>
-</dialog>
+  <template id="schedule-card-template" data-event-detail-target="cardTemplate">
+    <div class="schedule-card card card-side bg-base-100 border border-base-200 shadow-sm cursor-pointer transition hover:shadow-md mb-3 relative">
+      <figure class="w-28 shrink-0">
+        <img class="event-image view-detail-link h-24 w-full object-cover" alt="">
+      </figure>
 
-<template id="schedule-card-template">
-  <div class="schedule-card card card-side bg-base-100 border border-base-200 shadow-sm cursor-pointer transition hover:shadow-md mb-3 relative">
-    <figure class="w-28 shrink-0">
-      <img class="event-image view-detail-link h-24 w-full object-cover" alt="">
-    </figure>
+      <div class="card-body p-4 pr-14 min-w-0">
+        <p class="event-name font-bold truncate"></p>
+        <p class="text-sm text-base-content/60 whitespace-nowrap">
+          <span class="text-base-content/50">開催日：</span><span class="event-date"></span>
+        </p>
+        <p class="text-sm text-base-content/60 whitespace-nowrap">
+          <span class="text-base-content/50">時間：</span><span class="event-time"></span>
+        </p>
+        <p class="view-detail-link text-xs text-base-content/50 text-right">詳細はこちら ›</p>
+      </div>
 
-    <div class="card-body p-4 pr-14 min-w-0">
-      <p class="event-name font-bold truncate"></p>
-      <p class="text-sm text-base-content/60 whitespace-nowrap">
-        <span class="text-base-content/50">開催日：</span><span class="event-date"></span>
-      </p>
-      <p class="text-sm text-base-content/60 whitespace-nowrap">
-        <span class="text-base-content/50">時間：</span><span class="event-time"></span>
-      </p>
-      <p class="view-detail-link text-xs text-base-content/50 text-right">詳細はこちら ›</p>
-    </div>
-
-    <div class="favorite-button-slot absolute top-2 right-2"></div>
-
-  </div>
-</template>
-
-<template id="event-detail-template">
-  <div>
-    <div class="relative">
-      <img class="detail-image w-full h-56 object-cover rounded-lg" alt="">
       <div class="favorite-button-slot absolute top-2 right-2"></div>
+
     </div>
+  </template>
 
-    <h3 class="detail-name text-xl font-bold mt-4"></h3>
+  <template id="event-detail-template" data-event-detail-target="detailTemplate">
+    <div>
+      <div class="relative">
+        <img class="detail-image w-full h-56 object-cover rounded-lg" alt="">
+        <div class="favorite-button-slot absolute top-2 right-2"></div>
+      </div>
 
-    <div class="mt-3 space-y-2">
-      <p class="text-sm font-medium whitespace-nowrap">
-        <span class="text-base-content/50">開催日：</span><span class="detail-date"></span>
-      </p>
-      <p class="text-sm font-medium whitespace-nowrap">
-        <span class="text-base-content/50">時間：</span><span class="detail-time"></span>
-      </p>
-      <p class="text-sm text-base-content/70">
-        <span class="text-base-content/50">住所：</span><span class="detail-address"></span>
-      </p>
-      <p class="detail-store-count-wrapper text-sm text-base-content/70">
-        <span class="text-base-content/50">出店数：</span><span class="detail-store-count"></span>店
-      </p>
-      <p class="detail-url-wrapper text-sm text-base-content/70">
-        <span class="text-base-content/50">URL：</span><a class="detail-url link link-primary break-all" target="_blank" rel="noopener"></a>
+      <h3 class="detail-name text-xl font-bold mt-4"></h3>
+
+      <div class="mt-3 space-y-2">
+        <p class="text-sm font-medium whitespace-nowrap">
+          <span class="text-base-content/50">開催日：</span><span class="detail-date"></span>
+        </p>
+        <p class="text-sm font-medium whitespace-nowrap">
+          <span class="text-base-content/50">時間：</span><span class="detail-time"></span>
+        </p>
+        <p class="text-sm text-base-content/70">
+          <span class="text-base-content/50">住所：</span><span class="detail-address"></span>
+        </p>
+        <p class="detail-store-count-wrapper text-sm text-base-content/70">
+          <span class="text-base-content/50">出店数：</span><span class="detail-store-count"></span>店
+        </p>
+        <p class="detail-url-wrapper text-sm text-base-content/70">
+          <span class="text-base-content/50">URL：</span><a class="detail-url link link-primary break-all" target="_blank" rel="noopener"></a>
+        </p>
+      </div>
+
+      <p class="mt-5 leading-relaxed whitespace-pre-line">
+        <span class="text-base-content/50 font-semibold block mb-1">概要</span><span class="detail-description"></span>
       </p>
     </div>
-
-    <p class="mt-5 leading-relaxed whitespace-pre-line">
-      <span class="text-base-content/50 font-semibold block mb-1">概要</span><span class="detail-description"></span>
-    </p>
-  </div>
-</template>
+  </template>
+</div>
 
 <script>
   function initMap() {
