@@ -7,5 +7,8 @@ import { application } from "./application"
 import DatePlaceholderController from "./date_placeholder_controller"
 application.register("date-placeholder", DatePlaceholderController)
 
+import EventDetailController from "./event_detail_controller"
+application.register("event-detail", EventDetailController)
+
 import HelloController from "./hello_controller"
 application.register("hello", HelloController)
