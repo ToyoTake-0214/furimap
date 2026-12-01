@@ -38,7 +38,7 @@
   </div>
 </div>
 
-<div data-controller="event-detail">
+<div data-controller="event-detail" data-action="map:select@window->event-detail#open">
   <% if current_user&.general? %>
     <div id="favorite-button-originals" class="hidden" data-event-detail-target="favoriteButtons">
       <% @events.each do |event| %>
@@ -48,18 +48,21 @@
   <% end %>
 
   <dialog id="event-detail" class="modal"
-    data-event-detail-target="dialog">
+    data-event-detail-target="dialog"
+    data-action="click->event-detail#closeOnBackdrop">
     <div class="modal-box max-w-2xl max-h-[80vh] overflow-y-auto">
       <div class="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-base-200 bg-base-100 pb-3">
         <div class="flex items-center gap-2">
           <button id="event-detail-back" type="button" class="btn btn-sm btn-ghost hidden"
-            data-event-detail-target="backButton">
+            data-event-detail-target="backButton"
+            data-action="click->event-detail#back">
             ← 一覧に戻る
           </button>
           <h2 class="text-lg font-bold">フリマ情報</h2>
         </div>
 
-        <button id="event-detail-close" type="button" class="btn btn-sm btn-circle btn-ghost">
+        <button id="event-detail-close" type="button" class="btn btn-sm btn-circle btn-ghost"
+          data-action="click->event-detail#close">
           ✕
         </button>
       </div>
@@ -139,23 +142,9 @@
       ? JSON.parse(favoriteLocationsDataElement.textContent)
       : [];
 
-    // お気に入りボタンの原本（保存・解除のたびにTurbo Streamで最新化される）
-    const originalsContainer = document.getElementById("favorite-button-originals");
-
-    // プレビュー用要素
-    const eventDetail = document.getElementById("event-detail");
-    const schedulesContainer = document.getElementById("event-detail-schedules");
-    const scheduleTemplate = document.getElementById("schedule-card-template");
-    const closeButton = document.getElementById("event-detail-close");
-    const backButton = document.getElementById("event-detail-back");
-    const eventDetailTemplate = document.getElementById("event-detail-template");
-
     // 検索用の検索情報
     const dateSearchElement = document.getElementById("event-date-search");
     const favoriteOnlyButton = document.getElementById("favorite-only-toggle");
-
-    // 一覧に戻るために、表示していた開催日カードの一覧を覚えておくための変数
-    let currentSchedules = [];
 
     // 日本国内（離島含む）に収まる範囲。この範囲外への移動・縮小を制限する
     const JAPAN_BOUNDS = {
@@ -183,12 +172,6 @@
     // 地図を表示
     const map = new google.maps.Map(mapElement, mapOptions);
 
-    // 「2026-09-05」のような日付文字列を「2026年9月5日」の表示に変換する
-    function formatEventDate(dateString) {
-      const [ year, month, day ] = dateString.split("-");
-      return `${year}年${Number(month)}月${Number(day)}日`;
-    }
-
     // 今日の日付を「2026-09-05」のような文字列で返す
     // toISOString()はUTCで日付を作り、日本時間の0時〜9時に前日になってしまうため、ブラウザのローカル日付から組み立てる
     function formatTodayDate() {
@@ -204,119 +187,6 @@
     function hasUpcomingSchedule(schedules) {
       const today = formatTodayDate();
       return schedules.some((schedule) => schedule.event_date >= today);
-    }
-
-    // 開催日カードを作る
-    function buildScheduleCard(schedule) {
-      const card = scheduleTemplate.content.cloneNode(true);
-
-      const image = card.querySelector(".event-image");
-      const name = card.querySelector(".event-name");
-      const date = card.querySelector(".event-date");
-      const time = card.querySelector(".event-time");
-      const favoriteButtonSlot = card.querySelector(".favorite-button-slot");
-
-      image.src = schedule.event.image_url;
-      image.alt = schedule.event.name;
-
-      name.textContent = schedule.event.name;
-      date.textContent = formatEventDate(schedule.event_date);
-      time.textContent = schedule.event.event_time;
-
-      const originalButton = originalsContainer?.querySelector(`.favorite-button-event-${schedule.event.id}`);
-      if (originalButton) {
-        favoriteButtonSlot.innerHTML = originalButton.outerHTML;
-      }
-
-      return card;
-    }
-    // 詳細のカードを作る
-    function buildScheduleDetail(schedule) {
-      const detail = eventDetailTemplate.content.cloneNode(true);
-
-      const detail_image = detail.querySelector(".detail-image");
-      const detail_name = detail.querySelector(".detail-name");
-      const detail_date = detail.querySelector(".detail-date");
-      const detail_time = detail.querySelector(".detail-time");
-      const detail_address = detail.querySelector(".detail-address");
-      const detail_description = detail.querySelector(".detail-description");
-      const detail_store_count_wrapper = detail.querySelector(".detail-store-count-wrapper");
-      const detail_store_count = detail.querySelector(".detail-store-count");
-      const detail_url_wrapper = detail.querySelector(".detail-url-wrapper");
-      const detail_url = detail.querySelector(".detail-url");
-      const favoriteButtonSlot = detail.querySelector(".favorite-button-slot");
-
-      detail_image.src = schedule.event.image_url;
-      detail_image.alt = schedule.event.name;
-
-      detail_name.textContent = schedule.event.name;
-      detail_date.textContent = formatEventDate(schedule.event_date);
-      detail_time.textContent = schedule.event.event_time;
-      detail_address.textContent = schedule.event.address;
-      detail_description.textContent = schedule.event.description;
-
-      // 出店数・イベントURLは未登録（null）の場合、該当項目ごと非表示にする
-      if (schedule.event.store_count) {
-        detail_store_count.textContent = schedule.event.store_count;
-      } else {
-        detail_store_count_wrapper.classList.add("hidden");
-      }
-
-      if (schedule.event.event_url) {
-        detail_url.textContent = schedule.event.event_url;
-        detail_url.href = schedule.event.event_url;
-      } else {
-        detail_url_wrapper.classList.add("hidden");
-      }
-
-      const originalButton = originalsContainer?.querySelector(`.favorite-button-event-${schedule.event.id}`);
-      if (originalButton) {
-        favoriteButtonSlot.innerHTML = originalButton.outerHTML;
-      }
-
-      return detail;
-    }
-
-    // プレビューを表示
-    function showSchedules(schedules) {
-      currentSchedules = schedules;
-      backButton.classList.add("hidden");
-      schedulesContainer.replaceChildren();
-
-      if (schedules.length === 0) {
-        const emptyMessage = document.createElement("p");
-        emptyMessage.textContent = "次の開催をお待ちください";
-        emptyMessage.classList.add("text-center", "text-base-content/60", "py-6");
-
-        schedulesContainer.appendChild(emptyMessage);
-        eventDetail.showModal();
-
-        return;
-      }
-
-      schedules.forEach((schedule) => {
-        const card = buildScheduleCard(schedule);
-        const viewDetailLinks = card.querySelectorAll(".view-detail-link");
-
-        viewDetailLinks.forEach((element) => {
-          element.addEventListener("click", () => {
-            showScheduleDetail(schedule);
-          });
-        });
-
-        schedulesContainer.appendChild(card);
-      });
-
-      eventDetail.showModal();
-    }
-
-
-    // 詳細プレビューを表示
-    function showScheduleDetail(schedule) {
-      const detail = buildScheduleDetail(schedule)
-
-      backButton.classList.remove("hidden");
-      schedulesContainer.replaceChildren(detail);
     }
 
     // 現在表示中のマーカーを覚えておく（描画し直すたびに前のマーカーを消すため）
@@ -355,7 +225,8 @@
         });
 
         marker.addListener("click", () => {
-          showSchedules(location.schedules);
+          const selectEvent = new CustomEvent("map:select", { detail: { schedules: location.schedules } });
+          window.dispatchEvent(selectEvent);
         });
 
         markers.push(marker);
@@ -364,23 +235,6 @@
 
     // 初期表示
     renderMarkers(filterLocations());
-
-    // プレビューを閉じる
-    closeButton.addEventListener("click", () => {
-      eventDetail.close();
-    });
-
-    // ダイアログの外側（背景部分）をクリックしたら閉じる
-    eventDetail.addEventListener("click", (e) => {
-      if (e.target === eventDetail) {
-        eventDetail.close();
-      }
-    });
-
-    // 一覧に戻る
-    backButton.addEventListener("click", () => {
-      showSchedules(currentSchedules);
-    });
 
     // 現在地へ移動
     btnElement.addEventListener("click", () => {
