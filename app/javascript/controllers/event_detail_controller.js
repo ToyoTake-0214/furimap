@@ -7,6 +7,28 @@ export default class extends Controller {
   connect() {
   }
 
+  // マーカーが選ばれたら（map:select）、その地点の開催日一覧を表示する
+  open(event) {
+    this.showSchedules(event.detail.schedules);
+  }
+
+  // ✕ボタンでプレビューを閉じる
+  close() {
+    this.dialogTarget.close();
+  }
+
+  // ダイアログの外側（背景部分）をクリックしたら閉じる
+  closeOnBackdrop(event) {
+    if (event.target === this.dialogTarget) {
+      this.dialogTarget.close();
+    }
+  }
+
+  // 一覧に戻る
+  back() {
+    this.showSchedules(this.currentSchedules);
+  }
+
   // 「2026-09-05」のような日付文字列を「2026年9月5日」の表示に変換する
   formatEventDate(dateString) {
     const [ year, month, day ] = dateString.split("-");
